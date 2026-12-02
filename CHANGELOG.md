@@ -1,3 +1,10 @@
+## [2.40.6](https://github.com/DIMO-Network/account-manager/compare/v2.40.5...v2.40.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump next to 16.4.6 for the November security advisories ([808e332](https://github.com/DIMO-Network/account-manager/commit/808e3329481b46785bf3edbc2ecd3f8be0fbc50b))
+
 ## [2.40.5](https://github.com/DIMO-Network/account-manager/compare/v2.40.4...v2.40.5) (2026-11-02)
 
 
