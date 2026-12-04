@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { DIMOProfile } from '@/types/dimo';
 import { NextResponse } from 'next/server';
+import { fetchSubOrganizationId } from '@/libs/GlobalAccounts';
 import { logger } from '@/libs/Logger';
 import { createSession } from '@/libs/Session';
 import { resolveDimoAuthRedirectPath } from '@/utils/dimoAuthRedirect';
@@ -53,24 +54,7 @@ async function createUserSession(dimoProfile: DIMOProfile, dimoToken: string) {
   }
 
   // Get subOrganizationId from DIMO Global Accounts API
-  let subOrganizationId: string | undefined;
-  try {
-    const globalAccountsResponse = await fetch(`https://accounts.dimo.org/api/account/${userEmail}`, {
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (globalAccountsResponse.ok) {
-      const globalAccountData = await globalAccountsResponse.json();
-      subOrganizationId = globalAccountData.subOrganizationId;
-      logger.info({ subOrganizationId }, 'Retrieved subOrganizationId from Global Accounts API');
-    } else {
-      logger.warn({ status: globalAccountsResponse.status }, 'Failed to fetch subOrganizationId from Global Accounts API');
-    }
-  } catch (error) {
-    logger.warn({ error }, 'Error fetching subOrganizationId from Global Accounts API');
-  }
+  const subOrganizationId = await fetchSubOrganizationId(userEmail);
 
   // Create session with user data using DIMO's unique ID
   await createSession({
