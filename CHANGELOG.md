@@ -1,3 +1,10 @@
+## [2.40.7](https://github.com/DIMO-Network/account-manager/compare/v2.40.6...v2.40.7) (2026-12-05)
+
+
+### Bug Fixes
+
+* **auth:** move the sub-organization lookup to accounts' /api/v2/server/accounts ([#223](https://github.com/DIMO-Network/account-manager/issues/223)) ([6d6879d](https://github.com/DIMO-Network/account-manager/commit/6d6879d058516455f631c1470ac52fce47b37ffb)), closes [DIMO-Network/accounts#76](https://github.com/DIMO-Network/accounts/issues/76) [DIMO-Network/accounts#76](https://github.com/DIMO-Network/accounts/issues/76)
+
 ## [2.40.6](https://github.com/DIMO-Network/account-manager/compare/v2.40.5...v2.40.6) (2026-12-02)
 
 
