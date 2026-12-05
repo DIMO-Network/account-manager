@@ -1,4 +1,4 @@
-import { RecoveryService } from './recovery-service';
+import { createRecoveryService, RecoveryService } from './recovery-service';
 import { SupportedChains } from './turnkey-bridge';
 
 const mocks = vi.hoisted(() => ({
@@ -6,12 +6,16 @@ const mocks = vi.hoisted(() => ({
   sendUserOperation: vi.fn(),
   waitForUserOperationReceipt: vi.fn(),
   encodeCalls: vi.fn(),
+  createReadWriteSession: vi.fn(),
 }));
 
 vi.mock('./turnkey-bridge', async importOriginal => ({
   ...(await importOriginal<typeof import('./turnkey-bridge')>()),
   getTurnkeyClient: vi.fn(() => ({})),
   getTurnkeyWalletAddress: vi.fn(async () => '0x2222222222222222222222222222222222222222'),
+  createTurnkeyClient: vi.fn(() => ({
+    passkeyClient: () => ({ createReadWriteSession: mocks.createReadWriteSession }),
+  })),
 }));
 
 vi.mock('./zerodev-service', () => ({
@@ -112,5 +116,32 @@ describe('RecoveryService', () => {
       expect(result.success).toBe(false);
       expect(mocks.sendUserOperation).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('createRecoveryService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should refuse before any passkey prompt when the session has no sub-organization', async () => {
+    await expect(createRecoveryService({
+      dimoToken: 'dimo-token',
+      subOrganizationId: undefined,
+      walletAddress: WALLET,
+    })).rejects.toThrow('Your session is missing your DIMO account details. Please sign out and sign in again.');
+
+    expect(mocks.createReadWriteSession).not.toHaveBeenCalled();
+  });
+
+  it('should say the passkey was not accepted when the person cancels or picks another', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.createReadWriteSession.mockRejectedValue(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
+
+    await expect(createRecoveryService({
+      dimoToken: 'dimo-token',
+      subOrganizationId: 'sub-org',
+      walletAddress: WALLET,
+    })).rejects.toThrow('Passkey authentication failed: it was cancelled, or the passkey chosen is not one for your DIMO account.');
   });
 });
