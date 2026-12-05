@@ -179,12 +179,6 @@ export function RecoveryClient({ translations }: RecoveryClientProps) {
         throw new Error('Missing required session data (walletAddress, dimoToken)');
       }
 
-      const subOrganizationId = sessionData?.subOrganizationId;
-      if (!subOrganizationId) {
-        setError('⚠️ Missing subOrganizationId in session data.');
-        return;
-      }
-
       const networkId = Number.parseInt(form.network);
       const chainName = SUPPORTED_CHAINS[networkId as keyof typeof SUPPORTED_CHAINS];
 
@@ -192,10 +186,11 @@ export function RecoveryClient({ translations }: RecoveryClientProps) {
         throw new Error('Unsupported network selected');
       }
 
-      // Create recovery service using LIWD session
+      // Create recovery service using LIWD session (it refuses a session with no
+      // sub-organization, asking the person to sign in again)
       const recoveryService = await createRecoveryService({
         dimoToken: sessionData.dimoToken,
-        subOrganizationId,
+        subOrganizationId: sessionData.subOrganizationId,
         walletAddress: sessionData.walletAddress,
       });
 
@@ -225,18 +220,7 @@ export function RecoveryClient({ translations }: RecoveryClientProps) {
     } catch (error) {
       console.error('Deployment error:', error);
 
-      // Provide more helpful error messages
-      let errorMessage = error instanceof Error ? error.message : 'Account deployment failed';
-
-      if (errorMessage.includes('Passkey authentication failed')) {
-        errorMessage = `⚠️ Passkey authentication failed. This is expected since we're using a placeholder organization ID. To complete the integration, you need to:
-
-1. Get the real subOrganizationId from DIMO Global Accounts API
-2. Register a passkey for that organization
-3. Update the environment variables with real Turnkey credentials`;
-      }
-
-      setError(errorMessage);
+      setError(error instanceof Error ? error.message : 'Account deployment failed');
     } finally {
       setLoading(false);
     }

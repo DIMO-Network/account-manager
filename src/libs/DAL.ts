@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { sessionSubOrganizationId } from '@/utils/sessionSubOrganization';
 import { getSession, verifySession } from './Session';
 import 'server-only';
 
@@ -16,7 +17,7 @@ export const verifyUserSession = cache(async () => {
     walletAddress: session.walletAddress,
     stripeCustomerId: session.stripeCustomerId,
     dimoToken: session.dimoToken,
-    subOrganizationId: session.subOrganizationId,
+    subOrganizationId: sessionSubOrganizationId(session),
   };
 });
 
@@ -30,7 +31,7 @@ export const getUser = cache(async () => {
     walletAddress: session.walletAddress,
     stripeCustomerId: session.stripeCustomerId,
     dimoToken: session.dimoToken,
-    subOrganizationId: session.subOrganizationId,
+    subOrganizationId: sessionSubOrganizationId(session),
   };
 });
 

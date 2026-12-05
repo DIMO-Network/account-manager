@@ -53,7 +53,11 @@ async function createUserSession(dimoProfile: DIMOProfile, dimoToken: string) {
     }
   }
 
-  // Get subOrganizationId from DIMO Global Accounts API
+  // The account's Turnkey sub-organization, from DIMO's accounts service. When
+  // the lookup fails (no account, rate limited, down) the session has none:
+  // sign-in still works, and the passkey features (recovery, delegation) ask the
+  // person to sign in again, which looks it up again. Never store a stand-in: a
+  // wrong ID would stay in the 7-day session and fail those features obscurely.
   const subOrganizationId = await fetchSubOrganizationId(userEmail);
 
   // Create session with user data using DIMO's unique ID
@@ -63,7 +67,7 @@ async function createUserSession(dimoProfile: DIMOProfile, dimoToken: string) {
     walletAddress: walletAddress || undefined,
     stripeCustomerId: undefined, // Will be set when needed
     dimoToken,
-    subOrganizationId: subOrganizationId || dimoUserId, // Use real subOrganizationId or fallback to userId
+    subOrganizationId,
   });
 
   logger.info({

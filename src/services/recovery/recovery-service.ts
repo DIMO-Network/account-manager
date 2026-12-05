@@ -138,12 +138,20 @@ export class RecoveryService {
 /**
  * Factory function to create RecoveryService from LIWD session
  * This is where we bridge the LIWD session with Turnkey
+ *
+ * A session with no sub-organization (the accounts lookup failed at sign-in) is
+ * refused before the passkey prompt: signing in again looks it up again.
  */
 export const createRecoveryService = async (liwdSession: {
   dimoToken: string;
-  subOrganizationId: string;
+  subOrganizationId?: string;
   walletAddress: string;
 }): Promise<RecoveryService> => {
+  const { subOrganizationId } = liwdSession;
+  if (!subOrganizationId) {
+    throw new Error('Your session is missing your DIMO account details. Please sign out and sign in again.');
+  }
+
   // Generate a new P256 key pair for this recovery session
   const keyPair = generateP256KeyPair();
   const eKey = keyPair.privateKey;
@@ -162,14 +170,14 @@ export const createRecoveryService = async (liwdSession: {
 
   try {
     const { credentialBundle } = await passkeyClient.createReadWriteSession({
-      organizationId: liwdSession.subOrganizationId,
+      organizationId: subOrganizationId,
       targetPublicKey: targetPubHex,
       expirationSeconds: sessionExpiration.toString(),
     });
 
     return new RecoveryService({
       dimoToken: credentialBundle, // Use credential bundle instead of JWT
-      subOrganizationId: liwdSession.subOrganizationId,
+      subOrganizationId,
       walletAddress: liwdSession.walletAddress,
       eKey,
     });
@@ -177,7 +185,7 @@ export const createRecoveryService = async (liwdSession: {
     console.error('Turnkey session creation failed:', error);
 
     if (error instanceof Error && error.name === 'NotAllowedError') {
-      throw new Error('Passkey authentication failed. This is expected since we\'re using a placeholder subOrganizationId. You need to register a passkey for the actual DIMO organization.');
+      throw new Error('Passkey authentication failed: it was cancelled, or the passkey chosen is not one for your DIMO account.');
     }
 
     throw new Error(`Turnkey session creation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
