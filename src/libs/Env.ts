@@ -5,6 +5,8 @@ export const Env = createEnv({
   server: {
     ARCJET_KEY: z.string().startsWith('ajkey_').optional(),
     LOGTAIL_SOURCE_TOKEN: z.string().optional(),
+    // A host or a URL: @logtail/pino adds https:// to a bare host itself.
+    LOGTAIL_ENDPOINT: z.string().optional(),
     TURNKEY_API_PRIVATE_KEY: z.string().optional(),
     TURNKEY_API_PUBLIC_KEY: z.string().optional(),
     MAPBOX_ACCESS_TOKEN: z.string().optional(),
@@ -30,6 +32,7 @@ export const Env = createEnv({
   runtimeEnv: {
     ARCJET_KEY: process.env.ARCJET_KEY,
     LOGTAIL_SOURCE_TOKEN: process.env.LOGTAIL_SOURCE_TOKEN,
+    LOGTAIL_ENDPOINT: process.env.LOGTAIL_ENDPOINT,
     TURNKEY_API_PRIVATE_KEY: process.env.TURNKEY_API_PRIVATE_KEY,
     TURNKEY_API_PUBLIC_KEY: process.env.TURNKEY_API_PUBLIC_KEY,
     MAPBOX_ACCESS_TOKEN: process.env.MAPBOX_ACCESS_TOKEN,
