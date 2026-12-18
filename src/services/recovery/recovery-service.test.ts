@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   waitForUserOperationReceipt: vi.fn(),
   encodeCalls: vi.fn(),
   createReadWriteSession: vi.fn(),
+  getSignerAndKernelAccount: vi.fn(),
+  getPublicClient: vi.fn(() => ({ chain: { name: 'Ethereum' } })),
+  getWalletClient: vi.fn(() => ({ wallet: true })),
+  deploySelfPaid: vi.fn(),
+  executeSelfPaid: vi.fn(),
 }));
 
 vi.mock('./turnkey-bridge', async importOriginal => ({
@@ -20,7 +25,18 @@ vi.mock('./turnkey-bridge', async importOriginal => ({
 
 vi.mock('./zerodev-service', () => ({
   getKernelClient: mocks.getKernelClient,
+  getSignerAndKernelAccount: mocks.getSignerAndKernelAccount,
+  getPublicClient: mocks.getPublicClient,
+  getWalletClient: mocks.getWalletClient,
 }));
+
+vi.mock('./self-paid', async importOriginal => ({
+  ...(await importOriginal<typeof import('./self-paid')>()),
+  deploySelfPaid: mocks.deploySelfPaid,
+  executeSelfPaid: mocks.executeSelfPaid,
+}));
+
+const SIGNER = '0x2222222222222222222222222222222222222222';
 
 const WALLET = '0xAbCdEf0000000000000000000000000000000001';
 const OTHER = '0x9999999999999999999999999999999999999999';
@@ -51,7 +67,7 @@ describe('RecoveryService', () => {
     it('should deploy when the derived smart account matches the DIMO wallet', async () => {
       mocks.getKernelClient.mockResolvedValue(kernelClientAt(WALLET.toLowerCase()));
 
-      const result = await createService().deployAccount(SupportedChains.ETHEREUM);
+      const result = await createService().deployAccount(SupportedChains.POLYGON);
 
       expect(result).toEqual({ success: true, transactionHash: '0xuserop' });
       expect(mocks.sendUserOperation).toHaveBeenCalledTimes(1);
@@ -61,7 +77,7 @@ describe('RecoveryService', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       mocks.getKernelClient.mockResolvedValue(kernelClientAt(OTHER));
 
-      const result = await createService().deployAccount(SupportedChains.ETHEREUM);
+      const result = await createService().deployAccount(SupportedChains.POLYGON);
 
       expect(result.success).toBe(false);
       expect(result.error).toContain(OTHER);
@@ -116,6 +132,68 @@ describe('RecoveryService', () => {
       expect(result.success).toBe(false);
       expect(mocks.sendUserOperation).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('RecoveryService on Ethereum (self-paid)', () => {
+  const selfPaidAt = (address: string) => ({
+    signer: { address: SIGNER },
+    account: { address, encodeCalls: mocks.encodeCalls },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should deploy through the signer, with no kernel client', async () => {
+    mocks.getSignerAndKernelAccount.mockResolvedValue(selfPaidAt(WALLET));
+    mocks.deploySelfPaid.mockResolvedValue({ success: true, transactionHash: '0xdeploy' });
+
+    const result = await createService().deployAccount(SupportedChains.ETHEREUM);
+
+    expect(result).toEqual({ success: true, transactionHash: '0xdeploy' });
+    expect(mocks.getKernelClient).not.toHaveBeenCalled();
+    expect(mocks.sendUserOperation).not.toHaveBeenCalled();
+
+    const [deps, account] = mocks.deploySelfPaid.mock.calls[0]!;
+
+    expect(account.address).toBe(WALLET);
+    expect(deps).toMatchObject({ signer: SIGNER, networkName: 'Ethereum', walletClient: { wallet: true } });
+  });
+
+  it('should execute through the signer', async () => {
+    mocks.getSignerAndKernelAccount.mockResolvedValue(selfPaidAt(WALLET));
+    mocks.executeSelfPaid.mockResolvedValue({ success: true, transactionHash: '0xexec' });
+
+    const result = await createService().executeTransaction({
+      targetChain: SupportedChains.ETHEREUM,
+      to: RECIPIENT,
+      value: BigInt('42'),
+      data: '0x',
+    });
+
+    expect(result).toEqual({ success: true, transactionHash: '0xexec' });
+    expect(mocks.executeSelfPaid.mock.calls[0]![2]).toEqual({ to: RECIPIENT, value: BigInt('42'), data: '0x' });
+    expect(mocks.getKernelClient).not.toHaveBeenCalled();
+  });
+
+  it('should refuse when the derived smart account differs from the DIMO wallet', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getSignerAndKernelAccount.mockResolvedValue(selfPaidAt(OTHER));
+
+    const deployed = await createService().deployAccount(SupportedChains.ETHEREUM);
+    const executed = await createService().executeTransaction({
+      targetChain: SupportedChains.ETHEREUM,
+      to: RECIPIENT,
+      value: BigInt('42'),
+      data: '0x',
+    });
+
+    expect(deployed.success).toBe(false);
+    expect(deployed.error).toContain(OTHER);
+    expect(executed.success).toBe(false);
+    expect(mocks.deploySelfPaid).not.toHaveBeenCalled();
+    expect(mocks.executeSelfPaid).not.toHaveBeenCalled();
   });
 });
 

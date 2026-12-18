@@ -1,3 +1,15 @@
+# [2.41.0](https://github.com/DIMO-Network/account-manager/compare/v2.40.7...v2.41.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **rpc:** forward only to DIMO's RPC, for signed-in users ([61485de](https://github.com/DIMO-Network/account-manager/commit/61485de7db78a23d7f586bf66a449f14a0391793))
+
+
+### Features
+
+* **recovery:** users pay their own gas for recovery on Ethereum ([bdb1432](https://github.com/DIMO-Network/account-manager/commit/bdb143221024968d634567bec9fa641185052168))
+
 ## [2.40.7](https://github.com/DIMO-Network/account-manager/compare/v2.40.6...v2.40.7) (2026-12-05)
 
 
