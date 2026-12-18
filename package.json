@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@arcjet/next": "^1.17.0",
-    "@dimo-network/login-with-dimo": "^0.0.35",
+    "@dimo-network/login-with-dimo": "^0.0.36",
     "@logtail/pino": "^0.6.1",
     "@sentry/nextjs": "^11.28.0",
     "@stripe/stripe-js": "^7.10.0",
