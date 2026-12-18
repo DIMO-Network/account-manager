@@ -1,9 +1,9 @@
 'use client';
 
 import type { Option } from '@/components/ui/Dropdown';
-import type { SupportedChains } from '@/services/recovery/turnkey-bridge';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { formatEther } from 'viem';
 import { RecoveryIcon } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { TransactionBuilder } from '@/components/transaction-builder';
@@ -11,7 +11,9 @@ import { PageHeader } from '@/components/ui';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { useStripeCustomer } from '@/hooks/useStripeCustomer';
 import { createRecoveryService } from '@/services/recovery/recovery-service';
-import { checkAccountDeployment } from '@/services/recovery/zerodev-service';
+import { isSelfPaidChainId } from '@/services/recovery/self-paid-chains';
+import { SupportedChains } from '@/services/recovery/turnkey-bridge';
+import { checkAccountDeployment, getAccountOwner, getPublicClient } from '@/services/recovery/zerodev-service';
 import { BORDER_RADIUS, COLORS } from '@/utils/designSystem';
 
 type RecoveryClientProps = {
@@ -72,6 +74,32 @@ export function RecoveryClient({ translations }: RecoveryClientProps) {
   const [form, setForm] = useState({
     network: isTestnet ? '80002' : '137', // Default to Amoy (80002) in testnet, Polygon (137) in mainnet
   });
+
+  // On Ethereum the user's signer wallet pays the gas: show which wallet, and what it holds
+  const selfPaid = isSelfPaidChainId(Number(form.network));
+  const [signerWallet, setSignerWallet] = useState<{ address: `0x${string}`; balance: bigint | null } | null>(null);
+
+  useEffect(() => {
+    if (!selfPaid || !sessionData?.walletAddress) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const owner = await getAccountOwner(sessionData.walletAddress);
+      if (!owner) {
+        return;
+      }
+      const balance = await getPublicClient(SupportedChains.ETHEREUM)
+        .getBalance({ address: owner })
+        .catch(() => null);
+      if (!cancelled) {
+        setSignerWallet({ address: owner, balance });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selfPaid, sessionData?.walletAddress]);
 
   const checkDeploymentStatus = async (walletAddress: string) => {
     if (!walletAddress) {
@@ -281,6 +309,31 @@ export function RecoveryClient({ translations }: RecoveryClientProps) {
                 <p className="text-xs text-gray-500 mt-1">
                   Currently testing on testnets
                 </p>
+              )}
+
+              {selfPaid && (
+                <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+                  <p>
+                    DIMO doesn't pay gas on Ethereum. Deploying your smart account and each recovery
+                    transaction are sent from your signer wallet, which pays the gas in ETH. Deploying uses
+                    about 180,000 gas and each transfer about 80,000.
+                  </p>
+                  {signerWallet
+                    ? (
+                        <p className="mt-2">
+                          Signer wallet:
+                          {' '}
+                          <span className="font-mono break-all">{signerWallet.address}</span>
+                          {signerWallet.balance !== null && ` (${formatEther(signerWallet.balance)} ETH)`}
+                          . Send ETH to this address before you start.
+                        </p>
+                      )
+                    : (
+                        <p className="mt-2">
+                          If your signer wallet needs ETH, the error will show its address.
+                        </p>
+                      )}
+                </div>
               )}
 
               {/* Deployment Status Indicator */}

@@ -1,5 +1,5 @@
 import type { KernelAccountClient } from '@zerodev/sdk';
-import type { Client, RpcSchema, Transport } from 'viem';
+import type { Client, LocalAccount, RpcSchema, Transport } from 'viem';
 import type {
   GetPaymasterDataParameters,
   SmartAccount,
@@ -16,7 +16,7 @@ import {
 
 } from '@zerodev/sdk';
 import { getEntryPoint, KERNEL_V3_1 } from '@zerodev/sdk/constants';
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, createWalletClient, http } from 'viem';
 import { base, baseSepolia, mainnet, polygon, polygonAmoy, sepolia } from 'viem/chains';
 import { isAllowedRpcUrl } from '@/utils/rpcProxyUrl';
 import { getTurnkeyConfig, SupportedChains } from './turnkey-bridge';
@@ -174,8 +174,21 @@ const sponsorUserOperation = async ({
   });
 };
 
-// Create a ZeroDev Kernel smart account with ECDSA validation so that it be deployed across multiple EVM-compatible chains
-export const getKernelAccount = async ({
+// A wallet client that sends plain transactions from the user's Turnkey signer (self-paid recovery)
+export const getWalletClient = (targetChain: SupportedChains, account: LocalAccount) => {
+  const rpcUrl = getRpcUrl(targetChain);
+  return createWalletClient({
+    account,
+    chain: getChain(targetChain),
+    transport: http(rpcUrl, {
+      fetchFn: createRpcFetch(rpcUrl),
+    }),
+  });
+};
+
+// The user's Turnkey signer and the ZeroDev Kernel smart account it owns (ECDSA validation), at the
+// same address on every EVM chain
+export const getSignerAndKernelAccount = async ({
   subOrganizationId,
   walletAddress,
   client,
@@ -213,8 +226,12 @@ export const getKernelAccount = async ({
     kernelVersion: KERNEL_V3_1,
   });
 
-  return zeroDevKernelAccount;
+  return { signer: localAccount, account: zeroDevKernelAccount };
 };
+
+// Create a ZeroDev Kernel smart account with ECDSA validation so that it be deployed across multiple EVM-compatible chains
+export const getKernelAccount = async (args: Parameters<typeof getSignerAndKernelAccount>[0]) =>
+  (await getSignerAndKernelAccount(args)).account;
 
 // If one provider fails, try the next one
 const buildFallbackKernelClients = async ({
@@ -350,5 +367,36 @@ export const checkAccountDeployment = async (walletAddress: string, targetChain:
   } catch (error) {
     console.warn(`Chain ${targetChain}: Error checking code -`, error);
     return { isDeployed: false };
+  }
+};
+
+const ECDSA_VALIDATOR = '0x845ADb2C711129d4f3966735eD98a9F09fC4cE57';
+const ecdsaValidatorAbi = [{
+  type: 'function',
+  name: 'ecdsaValidatorStorage',
+  stateMutability: 'view',
+  inputs: [{ name: 'smartAccount', type: 'address' }],
+  outputs: [{ name: 'owner', type: 'address' }],
+}] as const;
+
+/**
+ * The signer wallet that owns a smart account, read from the ECDSA validator on a chain where the
+ * account is deployed (Polygon for DIMO accounts), so no passkey prompt is needed. Null if unknown.
+ */
+export const getAccountOwner = async (
+  walletAddress: `0x${string}`,
+  fromChain: SupportedChains = SupportedChains.POLYGON,
+): Promise<`0x${string}` | null> => {
+  try {
+    const owner = await getPublicClient(fromChain).readContract({
+      address: ECDSA_VALIDATOR,
+      abi: ecdsaValidatorAbi,
+      functionName: 'ecdsaValidatorStorage',
+      args: [walletAddress],
+    });
+    return /^0x0{40}$/i.test(owner) ? null : owner;
+  } catch (error) {
+    console.warn('Could not read the smart account owner:', error);
+    return null;
   }
 };

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { erc20Abi, formatUnits, isAddress } from 'viem';
 import { useTransactionBuilder } from '@/hooks/useTransactionBuilder';
 import { createRecoveryService } from '@/services/recovery/recovery-service';
+import { isSelfPaidChainId } from '@/services/recovery/self-paid-chains';
 import { getPublicClient } from '@/services/recovery/zerodev-service';
 import { createTransactionBuilder, getContractAddresses, getNetworkConfig } from '@/services/transaction-builder';
 import { BORDER_RADIUS, COLORS } from '@/utils/designSystem';
@@ -203,7 +204,8 @@ export const TransactionBuilder = ({
       return;
     }
 
-    // Gas is sponsored by the paymaster, so the full balance can be sent
+    // Gas never comes from the smart account (a paymaster pays it, or on Ethereum the signer
+    // wallet), so the full balance can be sent
     handleParameterChange(1, nativeBalance.toString());
     setParameterInputsKey(key => key + 1);
   };
@@ -458,7 +460,9 @@ export const TransactionBuilder = ({
                 <strong>Recovery Workflow:</strong>
                 <br />
                 {isNativeTransfer
-                  ? 'Native transfers send the network\'s currency (e.g. ETH) straight from your smart account. Gas is sponsored, so you can send your full balance.'
+                  ? isSelfPaidChainId(Number.parseInt(networkId))
+                    ? 'Native transfers send the network\'s currency (e.g. ETH) straight from your smart account. On this network your signer wallet pays the gas in ETH, so you can send your full balance.'
+                    : 'Native transfers send the network\'s currency (e.g. ETH) straight from your smart account. Gas is sponsored, so you can send your full balance.'
                   : 'ERC-20 transfers don\'t require approval. ERC-721 NFTs require approval before transfer. Select the appropriate action based on your asset type and current approval status.'}
               </p>
               <ul className="text-xs text-blue-800">
