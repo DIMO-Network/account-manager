@@ -193,6 +193,8 @@ ARCJET_KEY=your_arcjet_key
 ```bash
 # Add to .env.local to enable
 LOGTAIL_SOURCE_TOKEN=your_logtail_token
+# The source's ingesting host, from its Configure page (default: https://in.logs.betterstack.com)
+LOGTAIL_ENDPOINT=https://s123456.eu-central-1a.betterstackdata.com
 ```
 
 #### Analytics (PostHog)
