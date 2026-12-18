@@ -8,6 +8,7 @@ import type {
 } from './types';
 
 import { encodeFunctionData, isAddress, isAddressEqual, zeroAddress } from 'viem';
+import { isSelfPaidChainId, SELF_PAID_GAS_LABEL } from '@/services/recovery/self-paid-chains';
 import { getFunctionABI, getRecoveryTemplate, NATIVE_TRANSFER_TEMPLATE_ID, validateABI } from './abi-manager';
 import { getNetworkConfig } from './network-config';
 
@@ -94,13 +95,19 @@ export class TransactionBuilderService {
 
       const call = this.buildCall();
 
-      // For Account Abstraction transactions, skip gas estimation and show paymaster info
+      // For Account Abstraction transactions, skip gas estimation and show who pays
       // Standard eth_estimateGas fails for AA because it simulates wrong execution path
-      const gasEstimate = {
-        gasLimit: BigInt(200000), // Typical AA transaction gas limit
-        gasPrice: BigInt(0), // User pays nothing - paymaster covers it
-        estimatedCost: 'Sponsored by ZeroDev Paymaster',
-      };
+      const gasEstimate = isSelfPaidChainId(networkConfig.chainId)
+        ? {
+            gasLimit: BigInt(200000),
+            gasPrice: BigInt(0), // Not known until sent; the signer wallet pays it
+            estimatedCost: SELF_PAID_GAS_LABEL,
+          }
+        : {
+            gasLimit: BigInt(200000), // Typical AA transaction gas limit
+            gasPrice: BigInt(0), // User pays nothing - paymaster covers it
+            estimatedCost: 'Sponsored by ZeroDev Paymaster',
+          };
 
       // Create function parameters for preview (a native transfer is fully described by to + value)
       const functionABI = getFunctionABI(this.config.abi, this.config.functionName);

@@ -2,6 +2,7 @@
 
 import type { NetworkConfig, TransactionPreview } from '@/services/transaction-builder';
 import { formatUnits } from 'viem';
+import { SELF_PAID_GAS_LABEL } from '@/services/recovery/self-paid-chains';
 import { BORDER_RADIUS, COLORS } from '@/utils/designSystem';
 
 type TransactionPreviewProps = {
@@ -113,46 +114,60 @@ export const TransactionPreviewComponent = ({
             </span>
           </div>
 
-          {preview.estimatedCost.includes('Sponsored')
+          {preview.estimatedCost === SELF_PAID_GAS_LABEL
             ? (
                 <div>
                   <div className="flex justify-between items-center">
                     <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas:</span>
-                    <span className="text-sm font-semibold text-green-600 text-right">
+                    <span className={`text-sm font-semibold ${COLORS.text.primary} text-right`}>
                       {preview.estimatedCost}
                     </span>
                   </div>
                   <div className="text-xs text-gray-500 text-right">
-                    You don't need to pay any ETH for gas costs
+                    DIMO doesn't pay gas on this network. Your signer wallet pays it in ETH, not your smart account.
                   </div>
                 </div>
               )
-            : (
-                <>
-                  <div className="flex justify-between">
-                    <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas Limit:</span>
-                    <span className={`text-sm ${COLORS.text.primary}`}>
-                      {preview.gasLimit.toString()}
-                    </span>
+            : preview.estimatedCost.includes('Sponsored')
+              ? (
+                  <div>
+                    <div className="flex justify-between items-center">
+                      <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas:</span>
+                      <span className="text-sm font-semibold text-green-600 text-right">
+                        {preview.estimatedCost}
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-500 text-right">
+                      You don't need to pay any ETH for gas costs
+                    </div>
                   </div>
+                )
+              : (
+                  <>
+                    <div className="flex justify-between">
+                      <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas Limit:</span>
+                      <span className={`text-sm ${COLORS.text.primary}`}>
+                        {preview.gasLimit.toString()}
+                      </span>
+                    </div>
 
-                  <div className="flex justify-between">
-                    <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas Price:</span>
-                    <span className={`text-sm ${COLORS.text.primary}`}>
-                      {preview.gasPrice.toString()}
-                      {' '}
-                      wei
-                    </span>
-                  </div>
+                    <div className="flex justify-between">
+                      <span className={`text-sm font-medium ${COLORS.text.muted}`}>Gas Price:</span>
+                      <span className={`text-sm ${COLORS.text.primary}`}>
+                        {preview.gasPrice.toString()}
+                        {' '}
+                        wei
+                      </span>
+                    </div>
 
-                  <div className="flex justify-between">
-                    <span className={`text-sm font-medium ${COLORS.text.muted}`}>Estimated Cost:</span>
-                    <span className={`text-sm font-semibold ${COLORS.text.primary}`}>
-                      {preview.estimatedCost}
-                    </span>
-                  </div>
-                </>
-              )}
+                    <div className="flex justify-between">
+                      <span className={`text-sm font-medium ${COLORS.text.muted}`}>Estimated Cost:</span>
+                      <span className={`text-sm font-semibold ${COLORS.text.primary}`}>
+                        {preview.estimatedCost}
+                      </span>
+                    </div>
+                  </>
+                )}
         </div>
 
         {/* Parameters */}
