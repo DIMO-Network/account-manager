@@ -47,6 +47,7 @@ const isProtectedApiRoute = (pathname: string) => {
     /^\/api\/subscriptions/,
     /^\/api\/credit-balance/,
     /^\/api\/dimo-balance/,
+    /^\/api\/rpc(\/|$)/,
   ];
   return protectedApiPatterns.some(pattern => pattern.test(pathname));
 };

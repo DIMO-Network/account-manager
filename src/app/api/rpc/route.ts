@@ -1,5 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { isAllowedRpcUrl } from '@/utils/rpcProxyUrl';
+
+// Forwards the browser's JSON-RPC calls to DIMO's RPC, which doesn't allow the app's origin (CORS).
+// Only to DIMO's RPC (isAllowedRpcUrl), and without following redirects, which could lead elsewhere.
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,6 +12,10 @@ export async function POST(request: NextRequest) {
 
     if (!url) {
       return NextResponse.json({ error: 'Missing RPC URL' }, { status: 400 });
+    }
+
+    if (!isAllowedRpcUrl(url)) {
+      return NextResponse.json({ error: 'RPC URL not allowed' }, { status: 400 });
     }
 
     if (!requestBody) {
@@ -34,6 +42,7 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
       },
       body: typeof requestBody === 'string' ? requestBody : JSON.stringify(requestBody),
+      redirect: 'manual',
     });
 
     if (!response.ok) {
@@ -49,11 +58,10 @@ export async function POST(request: NextRequest) {
         status: response.status,
         statusText: response.statusText,
         errorDetails,
-        headers: Object.fromEntries(response.headers.entries()),
       });
       return NextResponse.json(
         { error: `RPC request failed: ${response.statusText}`, details: errorDetails },
-        { status: response.status },
+        { status: response.status >= 300 && response.status < 400 ? 502 : response.status },
       );
     }
 

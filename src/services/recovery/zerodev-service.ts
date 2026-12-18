@@ -18,6 +18,7 @@ import {
 import { getEntryPoint, KERNEL_V3_1 } from '@zerodev/sdk/constants';
 import { createPublicClient, http } from 'viem';
 import { base, baseSepolia, mainnet, polygon, polygonAmoy, sepolia } from 'viem/chains';
+import { isAllowedRpcUrl } from '@/utils/rpcProxyUrl';
 import { getTurnkeyConfig, SupportedChains } from './turnkey-bridge';
 
 export type TurnkeyAccountClient = Parameters<typeof createAccount>[0]['client'];
@@ -76,9 +77,9 @@ const createRpcFetch = (_rpcUrl: string) => {
             ? input.url
             : String(input);
 
-      // Only proxy rpc.dimo.org requests (CORS issues)
+      // Only proxy rpc.dimo.org requests (CORS issues); the route refuses any other URL
       // ZeroDev requests go directly from browser (requires domain allowlist in ZeroDev)
-      const needsProxy = url.includes('rpc.dimo.org');
+      const needsProxy = isAllowedRpcUrl(url);
 
       if (needsProxy) {
         const requestBody = init?.body || '';
