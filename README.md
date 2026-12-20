@@ -91,7 +91,6 @@ Create a `.env.local` file in the root directory with the following variables:
 # DIMO Configuration
 NEXT_PUBLIC_DIMO_CLIENT_ID=your_dimo_client_id
 NEXT_PUBLIC_DIMO_REDIRECT_URI=http://localhost:3000/auth/dimo/callback
-NEXT_PUBLIC_DIMO_API_KEY=your_dimo_api_key
 NEXT_PUBLIC_DIMO_ENV=development
 
 # Backend API Configuration
