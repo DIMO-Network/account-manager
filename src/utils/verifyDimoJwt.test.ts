@@ -60,6 +60,10 @@ describe('verifyDimoJwt', () => {
     await expect(verifyDimoJwt(await sign({}, [OTHER_APP, CLIENT_ID.toLowerCase()]))).resolves.toBeDefined();
   });
 
+  it('accepts a token issued to the DIMO mobile app', async () => {
+    await expect(verifyDimoJwt(await sign({}, 'dimo-driver'))).resolves.toBeDefined();
+  });
+
   it('refuses a token issued to another app', async () => {
     await expect(verifyDimoJwt(await sign({}, OTHER_APP))).rejects.toThrow('not issued to this app');
   });
