@@ -1,3 +1,10 @@
+## [2.41.1](https://github.com/DIMO-Network/account-manager/compare/v2.41.0...v2.41.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* check the token audience and drop the unused SDK apiKey ([af69324](https://github.com/DIMO-Network/account-manager/commit/af6932451f2a5002180953109c87e7bee9cd8302))
+
 # [2.41.0](https://github.com/DIMO-Network/account-manager/compare/v2.40.7...v2.41.0) (2026-12-18)
 
 
