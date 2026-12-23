@@ -1,3 +1,14 @@
+## [2.41.3](https://github.com/DIMO-Network/account-manager/compare/v2.41.2...v2.41.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** run on node 24.24.0, which has the november and december security fixes ([ebe9e43](https://github.com/DIMO-Network/account-manager/commit/ebe9e438e7b498fe28dbdada5a4586643b45dcda))
+* **deps:** update next, next-intl and arcjet ([082d96d](https://github.com/DIMO-Network/account-manager/commit/082d96db2d708793ed23e2dea8e45376e0db4c74))
+* **deps:** update vulnerable dependencies ([fe795e7](https://github.com/DIMO-Network/account-manager/commit/fe795e7f94288651871ff75a130de0d58e98b4be))
+* **logger:** accept a bare host or an empty LOGTAIL_ENDPOINT ([a2bf8f0](https://github.com/DIMO-Network/account-manager/commit/a2bf8f068807089310f99607cac2a33676162d1b))
+* **rpc:** send gas URLs from the browser directly and log only the RPC host ([6389b04](https://github.com/DIMO-Network/account-manager/commit/6389b04ced2cf675a3eee6af44a9e1b3d754d2b6))
+
 ## [2.41.2](https://github.com/DIMO-Network/account-manager/compare/v2.41.1...v2.41.2) (2026-12-20)
 
 
