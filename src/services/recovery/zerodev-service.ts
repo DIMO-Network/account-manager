@@ -77,8 +77,8 @@ const createRpcFetch = (_rpcUrl: string) => {
             ? input.url
             : String(input);
 
-      // Only proxy rpc.dimo.org requests (CORS issues); the route refuses any other URL
-      // ZeroDev requests go directly from browser (requires domain allowlist in ZeroDev)
+      // Only rpc.dimo.org RPC requests go through /api/rpc (CORS); the route refuses any other URL.
+      // Gas URLs (rpc.dimo.org/v1/gas/...) and ZeroDev's go directly from the browser.
       const needsProxy = isAllowedRpcUrl(url);
 
       if (needsProxy) {

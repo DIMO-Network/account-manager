@@ -4,6 +4,8 @@ describe('isAllowedRpcUrl', () => {
   it('allows DIMO\'s RPC over https, with any path', () => {
     expect(isAllowedRpcUrl('https://rpc.dimo.org')).toBe(true);
     expect(isAllowedRpcUrl('https://rpc.dimo.org/polygon')).toBe(true);
+    expect(isAllowedRpcUrl('https://rpc.dimo.org/v1/rpc/137')).toBe(true);
+    expect(isAllowedRpcUrl('https://rpc.dimo.org/v1/gasoline')).toBe(true);
   });
 
   it.each([
@@ -17,6 +19,11 @@ describe('isAllowedRpcUrl', () => {
     ['localhost', 'https://localhost:3000/'],
     ['not a URL', 'rpc.dimo.org'],
     ['not a string', 42],
+    ['a gas URL, which the browser calls directly', 'https://rpc.dimo.org/v1/gas/key/chain/137'],
+    ['a gas URL with a doubled slash', 'https://rpc.dimo.org//v1/gas/key/chain/137'],
+    ['a gas URL in capitals', 'https://rpc.dimo.org/V1/GAS/key/chain/137'],
+    ['a gas URL with an escaped letter', 'https://rpc.dimo.org/v1/%67as/key/chain/137'],
+    ['a path that does not decode', 'https://rpc.dimo.org/v1/%E0%A4%A'],
   ])('refuses %s', (_name, value) => {
     expect(isAllowedRpcUrl(value)).toBe(false);
   });
