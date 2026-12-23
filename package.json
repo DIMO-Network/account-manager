@@ -142,6 +142,7 @@
   },
   "overrides": {
     "@types/react": "19.3.4",
+    "es-toolkit": "^1.54.0",
     "eslint": "$eslint",
     "glob@>=9 <14.0.6": "^14.0.6",
     "katex": "^0.18.2",
