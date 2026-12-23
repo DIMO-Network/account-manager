@@ -1,3 +1,17 @@
+## [2.41.2](https://github.com/DIMO-Network/account-manager/compare/v2.41.1...v2.41.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* accept the DIMO mobile app's tokens on dimo-auth ([043e945](https://github.com/DIMO-Network/account-manager/commit/043e94559d29d50459304cb31f833ed669e29385))
+
+## [2.41.1](https://github.com/DIMO-Network/account-manager/compare/v2.41.0...v2.41.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* check the token audience and drop the unused SDK apiKey ([af69324](https://github.com/DIMO-Network/account-manager/commit/af6932451f2a5002180953109c87e7bee9cd8302))
+
 # [2.41.0](https://github.com/DIMO-Network/account-manager/compare/v2.40.7...v2.41.0) (2026-12-18)
 
 
