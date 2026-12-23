@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     try {
       parsedBody = typeof requestBody === 'string' ? JSON.parse(requestBody) : requestBody;
       console.warn('RPC Proxy Request:', {
-        url,
+        host: new URL(url).host,
         method: parsedBody.method,
         hasParams: !!parsedBody.params,
       });
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
         errorDetails = errorText;
       }
       console.error('RPC Proxy Error Response:', {
-        url,
+        host: new URL(url).host,
         status: response.status,
         statusText: response.statusText,
         errorDetails,
