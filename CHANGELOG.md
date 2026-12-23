@@ -1,3 +1,10 @@
+## [2.41.4](https://github.com/DIMO-Network/account-manager/compare/v2.41.3...v2.41.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** one es-toolkit version across the tree ([a0cd37b](https://github.com/DIMO-Network/account-manager/commit/a0cd37bdccee0a64e1df0546175df49a23749d03))
+
 ## [2.41.3](https://github.com/DIMO-Network/account-manager/compare/v2.41.2...v2.41.3) (2026-12-23)
 
 
