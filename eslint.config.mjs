@@ -27,6 +27,7 @@ export default antfu(
     ignores: [
       'migrations/**/*',
       'src/generated/**/*',
+      'charts/**',
     ],
   },
   // --- Next.js Specific Rules ---

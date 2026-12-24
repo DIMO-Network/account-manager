@@ -1,0 +1,143 @@
+{{- /*
+Public HTTPS entry for this app: an HTTPRoute on the shared Gateway ingress/public (listener https).
+Values (route:): enabled, hostnames, paths [{path, type}] (default PathPrefix /), cors {allowOrigins,
+allowCredentials (default true; false with "*", and true with "*" is refused), allowMethods, allowHeaders, maxAge}, timeout (upstream response-header wait,
+default 60s from Traefik), dns {proxied (default true), ttl}, port / serviceName overrides.
+retry.attempts 2 = three tries on connection errors.
+rateLimit {average, burst, period (default 1s), inFlight}: per-client budget for this route, keyed on Cf-Connecting-Ip
+(only Cloudflare can connect; it sets that header). A Traefik Middleware (rateLimit, plus inFlightReq when inFlight is
+set) attached with an ExtensionRef filter; over budget gets 429 with Retry-After. Counted per Traefik pod (3), so the
+effective budget is up to 3x. The Middleware syncs first (wave -1): a filter pointing at a missing Middleware answers 500.
+*/ -}}
+{{- with .Values.route }}
+{{- if .enabled }}
+{{- $chart := $.Chart.Name }}
+{{- $annotations := dict }}
+{{- with .dns }}
+{{- if and (hasKey . "proxied") (not .proxied) }}
+{{- $_ := set $annotations "external-dns.alpha.kubernetes.io/cloudflare-proxied" "false" }}
+{{- end }}
+{{- if .manual }}
+{{- $_ := set $annotations "external-dns.alpha.kubernetes.io/controller" "manual" }}
+{{- end }}
+{{- with .ttl }}
+{{- $_ := set $annotations "external-dns.alpha.kubernetes.io/ttl" (toString .) }}
+{{- end }}
+{{- end }}
+{{- with .rateLimit }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include (printf "%s.fullname" $chart) $ }}-ratelimit
+  labels:
+    {{- include (printf "%s.labels" $chart) $ | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  rateLimit:
+    average: {{ required "route.rateLimit.average" .average }}
+    burst: {{ .burst | default .average }}
+    period: {{ .period | default "1s" }}
+    sourceCriterion:
+      requestHeaderName: Cf-Connecting-Ip
+  {{- with .inFlight }}
+  inFlightReq:
+    amount: {{ . }}
+    sourceCriterion:
+      requestHeaderName: Cf-Connecting-Ip
+  {{- end }}
+---
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include (printf "%s.fullname" $chart) $ }}
+  labels:
+    {{- include (printf "%s.labels" $chart) $ | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    - name: public
+      namespace: ingress
+      sectionName: {{ .sectionName | default "https" }}
+  hostnames:
+    {{- toYaml .hostnames | nindent 4 }}
+  rules:
+    - matches:
+        {{- range (.paths | default (list (dict "path" "/" "type" "PathPrefix"))) }}
+        - path:
+            type: {{ .type }}
+            value: {{ .path | quote }}
+        {{- end }}
+      {{- if or .cors .rateLimit }}
+      filters:
+      {{- end }}
+      {{- if .rateLimit }}
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: {{ include (printf "%s.fullname" $chart) $ }}-ratelimit
+      {{- end }}
+      {{- with .cors }}
+      {{- $wildcard := has "*" .allowOrigins }}
+      {{- if and $wildcard .allowCredentials }}
+      {{- fail "route.cors: allowCredentials with allowOrigins \"*\" lets any site make credentialed requests (Traefik echoes the origin); list the origins instead" }}
+      {{- end }}
+      {{- $cors := dict "allowOrigins" .allowOrigins
+            "allowCredentials" (ternary .allowCredentials (not $wildcard) (hasKey . "allowCredentials"))
+            "allowMethods" (.allowMethods | default (list "GET" "PUT" "POST" "DELETE" "PATCH" "OPTIONS"))
+            "allowHeaders" (.allowHeaders | default (list "DNT" "Keep-Alive" "User-Agent" "X-Requested-With" "If-Modified-Since" "Cache-Control" "Content-Type" "Range" "Authorization"))
+            "maxAge" (.maxAge | default 1728000) }}
+        - type: CORS
+          cors:
+            {{- toYaml $cors | nindent 12 }}
+      {{- end }}
+      {{- with .timeout }}
+      timeouts:
+        backendRequest: {{ . }}
+      {{- end }}
+      {{- if not .noRetry }}
+      retry:
+        attempts: 2
+      {{- end }}
+      backendRefs:
+        - name: {{ .serviceName | default (include (printf "%s.fullname" $chart) $) }}
+          port: {{ .port | default (dig "ports" "http" "port" 8080 ($.Values.service | default dict)) }}
+{{- with .testHostnames }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "account-manager.fullname" $ }}-next
+  labels:
+    {{- include "account-manager.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+    - name: public
+      namespace: ingress
+      sectionName: https
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: "/"
+      {{- with $.Values.route.timeout }}
+      timeouts:
+        backendRequest: {{ . }}
+      {{- end }}
+      {{- if not $.Values.route.noRetry }}
+      retry:
+        attempts: 2
+      {{- end }}
+      backendRefs:
+        - name: {{ include "account-manager.fullname" $ }}
+          port: 8080
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,70 @@
+name: Build for Kubernetes
+# Builds the image, then writes its tag into the chart on deploy/<env>, the branch Argo CD follows.
+# deploy/* is generated: it is force-pushed here and never edited by hand.
+# Don't re-run a finished build: Docker Hub refuses to overwrite a commit's tag. Push a new commit instead.
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: k8s-${{ github.ref_name }}
+permissions:
+  contents: write
+jobs:
+  build:
+    if: contains(fromJSON('["main"]'), github.ref_name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TARGET: prod
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # A missing value would not fail the build: the app would ship with an empty one. So fail here.
+      - id: args
+        env:
+          VARS: ${{ toJSON(vars) }}
+          NAMES: NEXT_PUBLIC_ALLOWED_TOP_UP_USERS NEXT_PUBLIC_APP_URL NEXT_PUBLIC_APP_VERSION NEXT_PUBLIC_BACKEND_API_URL NEXT_PUBLIC_BASE_RPC_URL NEXT_PUBLIC_DIMO_CLIENT_ID NEXT_PUBLIC_DIMO_ENV NEXT_PUBLIC_DIMO_REDIRECT_URI NEXT_PUBLIC_ETHEREUM_RPC_URL NEXT_PUBLIC_POLYGON_RPC_URL NEXT_PUBLIC_POSTHOG_HOST NEXT_PUBLIC_POSTHOG_KEY NEXT_PUBLIC_RECOVERY_FLOW NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY NEXT_PUBLIC_TURNKEY_API_BASE_URL NEXT_PUBLIC_TURNKEY_ORGANIZATION_ID NEXT_PUBLIC_TURNKEY_RP_ID NEXT_PUBLIC_USE_OMID_TOKEN NEXT_PUBLIC_ZERODEV_BUNDLER_RPC_URL NEXT_PUBLIC_ZERODEV_PAYMASTER_RPC_URL
+          MAY_BE_EMPTY: NEXT_PUBLIC_POSTHOG_KEY
+        run: |
+          missing=""
+          {
+            echo "list<<END_OF_ARGS"
+            for n in $NAMES; do
+              v=$(jq -r --arg n "$n" '.[$n] // ""' <<<"$VARS")
+              if [ -z "$v" ] && [[ " $MAY_BE_EMPTY " != *" $n "* ]]; then missing="$missing $n"; fi
+              echo "$n=$v"
+            done
+            echo "END_OF_ARGS"
+          } >> "$GITHUB_OUTPUT"
+          if [ -n "$missing" ]; then echo "::error::Repository variables not set:$missing"; exit 1; fi
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: docker/account-manager.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: dimozone/account-manager:${{ steps.tag.outputs.tag }}
+          build-args: ${{ steps.args.outputs.list }}
+      - name: Point deploy/${{ env.TARGET }} at the new image
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          case "$TARGET" in
+            prod) charts="account-manager"; file=values-prod.yaml ;;
+          esac
+          for c in $charts; do
+            sed -i -E "s/^(  tag: ).*/\1\"$TAG\"/" "charts/$c/$file"
+            grep -qx "  tag: \"$TAG\"" "charts/$c/$file"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy $TAG to $TARGET"
+          git push --force origin "HEAD:refs/heads/deploy/$TARGET"

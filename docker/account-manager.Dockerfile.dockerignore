@@ -1,0 +1,5 @@
+# Read by BuildKit because it is named after the Dockerfile; Railway never sees it. Keep .env files: the account-manager build reads its committed ones.
+.git
+**/node_modules
+**/.next
+**/dist

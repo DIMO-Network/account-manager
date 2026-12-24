@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: {{ include "account-manager.fullname" . }}
+  labels:
+    {{- include "account-manager.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+    {{- include "account-manager.selectorLabels" . | nindent 6 }}
+{{ toYaml .Values.podDisruptionBudget | indent 2 }}
