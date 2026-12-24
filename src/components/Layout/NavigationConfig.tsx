@@ -1,6 +1,6 @@
 import type { MenuItemConfig } from '@/types/menu';
 import { SignOutButton } from '@/components/auth/SignOutButton';
-import { CarIcon, DelegateIcon, HomeIcon, LogoutIcon, RecoveryIcon, TransactionIcon, WalletIcon } from '@/components/Icons';
+import { CarIcon, DelegateIcon, HomeIcon, LogoutIcon, PhoneIcon, RecoveryIcon, TransactionIcon, WalletIcon } from '@/components/Icons';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { MenuActionButton } from '@/components/Menu/MenuActionButton';
 import { FEATURE_FLAGS } from '@/utils/FeatureFlags';
@@ -10,6 +10,7 @@ export type AuthNavigationTranslations = {
   delegate_link: string;
   payment_methods_link: string;
   parking_link: string;
+  phone_number_link: string;
   recovery_link: string;
   transactions_link: string;
   user_profile_link: string;
@@ -30,6 +31,7 @@ export const createAuthNavigation = (
     hidePaymentMethods?: boolean;
     disablePaymentMethods?: boolean;
     customerId?: string;
+    phoneNumberUrl?: string | null;
   },
 ): MenuItemConfig[] => {
   const menuItems: MenuItemConfig[] = [
@@ -100,6 +102,18 @@ export const createAuthNavigation = (
     link: '/delegate/',
     section: 'main',
   });
+
+  // Login's page, not one of ours, so it opens in a new tab
+  if (options?.phoneNumberUrl) {
+    menuItems.push({
+      label: translations.phone_number_link,
+      icon: PhoneIcon,
+      iconClassName: 'h-5 w-5 text-text-secondary',
+      link: options.phoneNumberUrl,
+      external: true,
+      section: 'main',
+    });
+  }
 
   // Bottom navigation items
   menuItems.push(

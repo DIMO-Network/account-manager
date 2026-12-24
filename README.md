@@ -93,6 +93,10 @@ NEXT_PUBLIC_DIMO_CLIENT_ID=your_dimo_client_id
 NEXT_PUBLIC_DIMO_REDIRECT_URI=http://localhost:3000/auth/dimo/callback
 NEXT_PUBLIC_DIMO_ENV=development
 
+# "Phone number" menu link to Login's phone number page, for visitors in the US and Canada
+# once accounts has phone sign-in on. Off unless 'on'. Read at build time: rebuild after changing it.
+NEXT_PUBLIC_PHONE_NUMBER_PAGE=on
+
 # Backend API Configuration
 NEXT_PUBLIC_BACKEND_API_URL=http://localhost:3001
 
