@@ -5,7 +5,7 @@ describe('phoneNumberUrl', () => {
   beforeEach(() => {
     vi.stubEnv('NEXT_PUBLIC_PHONE_NUMBER_PAGE', 'on');
     vi.stubEnv('NEXT_PUBLIC_DIMO_CLIENT_ID', '0xabc');
-    vi.stubEnv('NEXT_PUBLIC_DIMO_REDIRECT_URI', 'https://account.dimo.org');
+    vi.stubEnv('NEXT_PUBLIC_DIMO_REDIRECT_URI', 'https://account.dimo.org/api/auth/dimo/callback');
     vi.stubEnv('NEXT_PUBLIC_DIMO_ENV', 'production');
   });
 
@@ -14,15 +14,24 @@ describe('phoneNumberUrl', () => {
   });
 
   it('opens Login\'s phone number page as this app', () => {
-    expect(phoneNumberUrl()).toBe('https://login.dimo.org/?clientId=0xabc&redirectUri=https%3A%2F%2Faccount.dimo.org&entryState=PHONE_NUMBER');
+    expect(phoneNumberUrl()).toBe('https://login.dimo.org/?clientId=0xabc&redirectUri=https%3A%2F%2Faccount.dimo.org%2Fapi%2Fauth%2Fdimo%2Fcallback&entryState=PHONE_NUMBER');
     expect(accountsApiUrl()).toBe('https://accounts.dimo.org');
   });
 
   it('uses the development hosts in development', () => {
     vi.stubEnv('NEXT_PUBLIC_DIMO_ENV', 'development');
 
-    expect(phoneNumberUrl()).toBe('https://login.dev.dimo.org/?clientId=0xabc&redirectUri=https%3A%2F%2Faccount.dimo.org&entryState=PHONE_NUMBER');
+    expect(phoneNumberUrl()).toBe('https://login.dev.dimo.org/?clientId=0xabc&redirectUri=https%3A%2F%2Faccount.dimo.org%2Fapi%2Fauth%2Fdimo%2Fcallback&entryState=PHONE_NUMBER');
     expect(accountsApiUrl()).toBe('https://accounts.dev.dimo.org');
+  });
+
+  // The names Login's `language` parameter takes: en, ja, es, zh-Hans, zh-Hant.
+  it('names the language when Login has the site\'s locale', () => {
+    expect(new URL(phoneNumberUrl('en')!).searchParams.get('language')).toBe('en');
+  });
+
+  it.each(['fr', ''])('leaves Login to pick the language for "%s"', (locale) => {
+    expect(new URL(phoneNumberUrl(locale)!).searchParams.has('language')).toBe(false);
   });
 
   it.each([

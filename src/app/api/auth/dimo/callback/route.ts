@@ -80,6 +80,12 @@ export async function GET(request: NextRequest) {
   const error = searchParams.get('error');
   const transactionHash = searchParams.get('transactionHash');
 
+  // Login's Back button (the phone number page) returns here with nothing. That
+  // is no sign-in attempt: the dashboard sends anyone signed out to sign in.
+  if (searchParams.size === 0) {
+    return NextResponse.redirect(new URL('/dashboard', getBaseUrl()));
+  }
+
   if (error) {
     logger.error({ error }, 'DIMO OAuth error');
     return NextResponse.redirect(new URL('/sign-in?error=dimo_failed', getBaseUrl()));

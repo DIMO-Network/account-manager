@@ -90,7 +90,7 @@ Create a `.env.local` file in the root directory with the following variables:
 ```bash
 # DIMO Configuration
 NEXT_PUBLIC_DIMO_CLIENT_ID=your_dimo_client_id
-NEXT_PUBLIC_DIMO_REDIRECT_URI=http://localhost:3000/auth/dimo/callback
+NEXT_PUBLIC_DIMO_REDIRECT_URI=http://localhost:3000/api/auth/dimo/callback
 NEXT_PUBLIC_DIMO_ENV=development
 
 # "Phone number" menu link to Login's phone number page, for visitors in the US and Canada

@@ -64,4 +64,25 @@ describe('GET /api/auth/dimo/callback', () => {
     expect(storedSession().subOrganizationId).toBeUndefined();
     expect(response.headers.get('location')).toBe('https://app.example.com/dashboard');
   });
+
+  // Login's Back button returns here with nothing.
+  it('sends a visit with no parameters to the dashboard without logging an error', async () => {
+    const response = await GET(new NextRequest('https://app.example.com/api/auth/dimo/callback'));
+
+    expect(response.headers.get('location')).toBe('https://app.example.com/dashboard');
+    expect(mocks.logger.error).not.toHaveBeenCalled();
+    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(response.cookies.getAll()).toEqual([]);
+  });
+
+  it.each(['?email=person%40example.com', '?token=', '?transactionHash=0xabc'])(
+    'still calls %s, with no token, a failed sign-in',
+    async (query) => {
+      const response = await GET(new NextRequest(`https://app.example.com/api/auth/dimo/callback${query}`));
+
+      expect(response.headers.get('location')).toBe('https://app.example.com/sign-in?error=missing_token');
+      expect(mocks.logger.error).toHaveBeenCalledWith('Missing DIMO token');
+      expect(mocks.createSession).not.toHaveBeenCalled();
+    },
+  );
 });
