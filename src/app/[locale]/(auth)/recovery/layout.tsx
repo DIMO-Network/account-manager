@@ -22,6 +22,7 @@ export default async function RecoveryLayout(props: {
         transactions_link: t('transactions_link'),
         recovery_link: t('recovery_link'),
         delegate_link: t('delegate_link'),
+        phone_number_link: t('phone_number_link'),
         user_profile_link: t('user_profile_link'),
         sign_out: t('sign_out'),
       }}

@@ -13,6 +13,7 @@ export { DIMOLogo } from './DIMOLogo';
 export { EditIcon } from './EditIcon';
 export { HomeIcon } from './HomeIcon';
 export { LogoutIcon } from './LogoutIcon';
+export { PhoneIcon } from './PhoneIcon';
 export { RecoveryIcon } from './RecoveryIcon';
 export { SettingsIcon } from './SettingsIcon';
 export { TransactionIcon } from './TransactionIcon';
