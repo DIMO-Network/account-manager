@@ -6,24 +6,27 @@ import { createPublicClient, http } from 'viem';
 import { polygon } from 'viem/chains';
 import { getUser } from '@/libs/DAL';
 import { stripe } from '@/libs/Stripe';
-import { ERC20_EVENTS, TOKEN_CONFIG } from '@/utils/TokenConfig';
+import { findOwnCustomerId } from '@/libs/StripeOwnership';
+import { ERC20_EVENTS, SHARED_CONFIG, TOKEN_CONFIG } from '@/utils/TokenConfig';
 import { verifyDimoJwt } from '@/utils/verifyDimoJwt';
+
+const MAX_TRANSFER_AGE_SECONDS = 23 * 60 * 60;
 
 async function isTransactionAlreadyProcessed(txHash: string, customerId: string): Promise<boolean> {
   try {
-    const balanceTransactions = await stripe().customers.listBalanceTransactions(customerId, {
-      limit: 100,
-    });
+    // Read every page: a customer with more than 100 balance transactions
+    // must not be able to replay an older one.
+    const wanted = txHash.toLowerCase();
+    for await (const tx of stripe().customers.listBalanceTransactions(customerId, { limit: 100 })) {
+      if (tx.metadata?.transactionHash?.toLowerCase() === wanted) {
+        return true;
+      }
+    }
 
-    const isProcessed = balanceTransactions.data.some(tx =>
-      tx.metadata?.transactionHash === txHash
-      && tx.metadata?.source === 'dimo_conversion',
-    );
-
-    return isProcessed;
+    return false;
   } catch (err) {
     logger.error('Error checking Stripe balance transactions:', err as Record<string, unknown>);
-    return false; // If we can't check, allow processing (fail open)
+    return true; // If we can't check, refuse: a second credit for one transaction costs money
   }
 }
 
@@ -46,26 +49,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Get Stripe customer ID for checking processed transactions
-    let customerId: string;
-    if (user.stripeCustomerId) {
-      customerId = user.stripeCustomerId;
-    } else {
-      const existingCustomers = await stripe().customers.search({
-        query: `email:'${user.email}'`,
-        limit: 1,
-      });
+    const ownCustomerId = user.stripeCustomerId
+      || await findOwnCustomerId({ userId: user.id, userEmail: user.email });
 
-      if (existingCustomers.data.length === 0) {
-        return NextResponse.json({ error: 'No Stripe customer found' }, { status: 400 });
-      }
-
-      const customer = existingCustomers.data[0];
-      if (!customer) {
-        return NextResponse.json({ error: 'No Stripe customer found' }, { status: 400 });
-      }
-
-      customerId = customer.id;
+    if (!ownCustomerId) {
+      return NextResponse.json({ error: 'No Stripe customer found' }, { status: 400 });
     }
+
+    const customerId = ownCustomerId;
 
     // Check if transaction has already been processed in Stripe
     const alreadyProcessed = await isTransactionAlreadyProcessed(txHash, customerId);
@@ -96,6 +87,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Transaction not confirmed or failed' }, { status: 400 });
     }
 
+    // Only recent transfers: the credit's Stripe idempotency key (one per
+    // transaction hash) holds for 24 hours, so an older transfer is refused
+    // rather than credited again to another customer.
+    const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+    const ageSeconds = Math.floor(Date.now() / 1000) - Number(block.timestamp);
+    if (ageSeconds > MAX_TRANSFER_AGE_SECONDS) {
+      return NextResponse.json({ error: 'Transaction is too old to convert' }, { status: 400 });
+    }
+
     // Verify the transaction is from the user's wallet
     let userWalletAddress = user.walletAddress?.toLowerCase();
     const transactionFromAddress = transaction.from.toLowerCase();
@@ -119,13 +119,18 @@ export async function POST(request: NextRequest) {
     // The transaction.from is the bundler, not the actual user
     const DIMO_CONTRACT = TOKEN_CONFIG.DIMO.contract;
 
+    const RECIPIENT = SHARED_CONFIG.recipient.toLowerCase();
+    const topicAddress = (topic: string | undefined) => (topic ? `0x${topic.slice(26).toLowerCase()}` : '');
+
+    // Only DIMO sent from the person's wallet to the DIMO recipient counts.
     const transferLogs = receipt.logs.filter(log =>
       log.address.toLowerCase() === DIMO_CONTRACT.toLowerCase()
-      && log.topics && log.topics[0] === ERC20_EVENTS.TRANSFER,
+      && log.topics && log.topics[0] === ERC20_EVENTS.TRANSFER
+      && topicAddress(log.topics[2]) === RECIPIENT,
     );
 
     if (transferLogs.length === 0) {
-      return NextResponse.json({ error: 'No DIMO transfer found in transaction logs' }, { status: 400 });
+      return NextResponse.json({ error: 'No DIMO transfer to the DIMO recipient found in transaction logs' }, { status: 400 });
     }
 
     // Extract the sender from the first transfer log (topics[1] is the from address)
@@ -146,9 +151,12 @@ export async function POST(request: NextRequest) {
       }, { status: 403 });
     }
 
-    // Calculate total DIMO amount
+    // Calculate total DIMO amount sent by the person
     let totalDimoAmount = BigInt(0);
     for (const log of transferLogs) {
+      if (topicAddress(log.topics[1]) !== userWalletAddress) {
+        continue;
+      }
       const valueHex = log.data.slice(2); // Remove '0x' prefix
       const value = BigInt(`0x${valueHex}`);
       totalDimoAmount += value;

@@ -9,6 +9,7 @@ import type {
 import { NextResponse } from 'next/server';
 import { getUser } from '@/libs/DAL';
 import { stripe } from '@/libs/Stripe';
+import { findOwnCustomerId } from '@/libs/StripeOwnership';
 
 // API endpoint for adding credit balance from DIMO token conversions
 // Requires a transaction hash to validate the blockchain transaction
@@ -65,26 +66,18 @@ export async function POST(request: NextRequest) {
     const creditAmountInCents = Math.round(validationData.usdValue * 100);
 
     // Get or find Stripe customer ID
-    let customerId: string;
 
-    if (user.stripeCustomerId) {
-      customerId = user.stripeCustomerId;
-    } else {
-      // Search for existing customer by email
-      const existingCustomers = await stripe().customers.search({
-        query: `email:'${user.email}'`,
-        limit: 1,
-      });
+    const ownCustomerId = user.stripeCustomerId
+      || await findOwnCustomerId({ userId: user.id, userEmail: user.email });
 
-      if (existingCustomers.data.length === 0) {
-        console.error('No Stripe customer found for user:', user.id, 'email:', user.email);
-        return NextResponse.json<CreditBalanceError>({
-          error: 'No Stripe customer found',
-        }, { status: 400 });
-      }
-
-      customerId = existingCustomers.data[0]!.id;
+    if (!ownCustomerId) {
+      console.error('No Stripe customer found for user:', user.id);
+      return NextResponse.json<CreditBalanceError>({
+        error: 'No Stripe customer found',
+      }, { status: 400 });
     }
+
+    const customerId = ownCustomerId;
 
     // Create a credit balance transaction (negative amount = credit to customer)
     const balanceTransaction = await stripe().customers.createBalanceTransaction(
@@ -92,13 +85,17 @@ export async function POST(request: NextRequest) {
       {
         amount: -Math.abs(creditAmountInCents), // Use validated amount from blockchain or request amount
         currency: currency.toLowerCase(),
-        description: description || 'DIMO token conversion credit',
+        description: typeof description === 'string' ? description.slice(0, 200) : 'DIMO token conversion credit',
+        // Client metadata goes first so it can never replace source or
+        // transactionHash: the replay check reads those two keys.
         metadata: {
+          ...(metadata && typeof metadata === 'object' ? metadata : {}),
           source: 'dimo_conversion',
-          ...(txHash && { transactionHash: txHash }),
-          ...metadata,
+          transactionHash: txHash,
         },
       },
+      // One credit per transaction across all customers, also when requests race.
+      { idempotencyKey: `dimo_conversion_${String(txHash).toLowerCase()}` },
     );
 
     return NextResponse.json<CreditBalanceResponse>({

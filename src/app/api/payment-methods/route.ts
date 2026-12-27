@@ -3,6 +3,7 @@ import type { PaymentMethodsResponse } from '@/types/paymentMethod';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/libs/Session';
 import { stripe } from '@/libs/Stripe';
+import { ownsCustomer, ownsPaymentMethod } from '@/libs/StripeOwnership';
 
 async function authenticateUser() {
   const session = await getSession();
@@ -14,7 +15,7 @@ async function authenticateUser() {
 
 export async function GET(request: NextRequest) {
   try {
-    await authenticateUser(); // Verify user is authenticated
+    const session = await authenticateUser(); // Verify user is authenticated
 
     const { searchParams } = new URL(request.url);
     const customerId = searchParams.get('customer_id');
@@ -24,6 +25,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         { error: 'Customer ID is required' },
         { status: 400 },
+      );
+    }
+
+    if (!(await ownsCustomer(customerId, session))) {
+      return NextResponse.json(
+        { error: 'Customer not found' },
+        { status: 404 },
       );
     }
 
@@ -93,7 +101,7 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    await authenticateUser(); // Verify user is authenticated
+    const session = await authenticateUser(); // Verify user is authenticated
 
     const {
       cardId,
@@ -111,6 +119,13 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json(
         { error: 'Card ID and Customer ID are required' },
         { status: 400 },
+      );
+    }
+
+    if (!(await ownsCustomer(customerId, session)) || !(await ownsPaymentMethod(cardId, session))) {
+      return NextResponse.json(
+        { error: 'Payment method not found' },
+        { status: 404 },
       );
     }
 
@@ -147,7 +162,7 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    await authenticateUser(); // Verify user is authenticated
+    const session = await authenticateUser(); // Verify user is authenticated
 
     const { paymentMethodId } = await request.json();
 
@@ -155,6 +170,13 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { error: 'Payment method ID is required' },
         { status: 400 },
+      );
+    }
+
+    if (!(await ownsPaymentMethod(paymentMethodId, session))) {
+      return NextResponse.json(
+        { error: 'Payment method not found' },
+        { status: 404 },
       );
     }
 
@@ -179,7 +201,7 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await authenticateUser(); // Verify user is authenticated
+    const session = await authenticateUser(); // Verify user is authenticated
 
     const {
       customerId,
@@ -195,8 +217,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!(await ownsCustomer(customerId, session))) {
+      return NextResponse.json(
+        { error: 'Customer not found' },
+        { status: 404 },
+      );
+    }
+
     // Handle setting default payment method
     if (action === 'set_default' && paymentMethodId) {
+      if (!(await ownsPaymentMethod(paymentMethodId, session))) {
+        return NextResponse.json(
+          { error: 'Payment method not found' },
+          { status: 404 },
+        );
+      }
       // Update customer's default payment method
       await stripe().customers.update(customerId, {
         invoice_settings: {
