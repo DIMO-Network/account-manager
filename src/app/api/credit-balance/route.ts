@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/libs/Session';
 import { stripe } from '@/libs/Stripe';
+import { ownsCustomer } from '@/libs/StripeOwnership';
 
 async function authenticateUser() {
   const session = await getSession();
@@ -13,7 +14,7 @@ async function authenticateUser() {
 
 export async function GET(request: NextRequest) {
   try {
-    await authenticateUser();
+    const session = await authenticateUser();
 
     const { searchParams } = new URL(request.url);
     const customerId = searchParams.get('customer_id');
@@ -22,6 +23,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         { error: 'Customer ID is required' },
         { status: 400 },
+      );
+    }
+
+    if (!(await ownsCustomer(customerId, session))) {
+      return NextResponse.json(
+        { error: 'Customer not found' },
+        { status: 404 },
       );
     }
 
