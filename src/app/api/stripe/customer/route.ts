@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getUser } from '@/libs/DAL';
 import { stripe } from '@/libs/Stripe';
+import { findOwnCustomerId } from '@/libs/StripeOwnership';
 
 export async function GET(_request: NextRequest) {
   try {
@@ -26,17 +27,13 @@ export async function GET(_request: NextRequest) {
       }
     }
 
-    // Search for existing customer by email
-    const existingCustomers = await stripe().customers.search({
-      query: `email:'${userEmail}'`,
-      limit: 1,
-    });
+    // Find this person's existing customer (by user ID, then by email)
+    const ownCustomerId = await findOwnCustomerId({ userId: user.id, userEmail });
 
     let customerId: string;
 
-    if (existingCustomers.data.length > 0) {
-      // Use existing customer
-      customerId = existingCustomers.data[0]!.id;
+    if (ownCustomerId) {
+      customerId = ownCustomerId;
     } else {
       // Create new customer with unique request ID to prevent duplicates
       const requestId = `create_customer_${user.id}_${userEmail}`;
