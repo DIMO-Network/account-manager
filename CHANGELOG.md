@@ -1,3 +1,10 @@
+## [2.41.5](https://github.com/DIMO-Network/account-manager/compare/v2.41.4...v2.41.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* check Stripe customer and card ownership; one credit per DIMO transfer ([c975f49](https://github.com/DIMO-Network/account-manager/commit/c975f49446479c5bf93b9848a562418713a97c77))
+
 ## [2.41.4](https://github.com/DIMO-Network/account-manager/compare/v2.41.3...v2.41.4) (2026-12-23)
 
 
