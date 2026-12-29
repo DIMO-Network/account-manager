@@ -31,6 +31,7 @@
     "transactions_link": "Transactions",
     "recovery_link": "Recovery",
     "delegate_link": "Delegate",
+    "phone_number_link": "Phone number",
     "user_profile_link": "Account",
     "sign_out": "Sign out"
   },
