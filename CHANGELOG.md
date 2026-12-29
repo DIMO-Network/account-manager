@@ -1,3 +1,15 @@
+# [2.42.0](https://github.com/DIMO-Network/account-manager/compare/v2.41.5...v2.42.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* handle Login's Back button and pass the language to the phone number page ([08ae3d4](https://github.com/DIMO-Network/account-manager/commit/08ae3d401d0812740ea31c656338f1333aea8786))
+
+
+### Features
+
+* link to the phone number page ([0ffa4c9](https://github.com/DIMO-Network/account-manager/commit/0ffa4c92a93e99f38c364ed01d9b1573aa22252c))
+
 ## [2.41.5](https://github.com/DIMO-Network/account-manager/compare/v2.41.4...v2.41.5) (2026-12-27)
 
 
