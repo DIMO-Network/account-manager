@@ -1,0 +1,75 @@
+replicaCount: 1
+image:
+  repository: dimozone/account-manager
+  pullPolicy: IfNotPresent
+  tag: REPLACED_BY_CI
+imagePullSecrets:
+- name: regcred
+nameOverride: ''
+fullnameOverride: ''
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ''
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+env:
+  PORT: 8080
+service:
+  type: ClusterIP
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+      appProtocol: http
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+probes:
+  livenessProbe:
+    httpGet:
+      path: /favicon.ico
+      port: http
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 6
+  readinessProbe:
+    httpGet:
+      path: /favicon.ico
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+terminationGracePeriodSeconds: 30
+resources:
+  limits:
+    cpu: '1'
+    memory: 1Gi
+  requests:
+    cpu: 50m
+    memory: 384Mi
+autoscaling:
+  enabled: false
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podDisruptionBudget:
+  maxUnavailable: 1
+route:
+  enabled: true
+  hostnames:
+  - account.dimo.org
+  dns:
+    manual: true
